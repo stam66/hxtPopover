@@ -250,7 +250,11 @@ command runTests
    delete field "Source"
 
    -- dark mode: default colours follow the appearance, set ones do not
-   check "default hxtAppearance", the hxtAppearance of widget "P1", "light"
+   -- with nothing set the popover follows the system appearance
+   local tSystem
+   put "light" into tSystem
+   if the systemAppearance is "dark" then put "dark" into tSystem
+   check "default hxtAppearance follows the system", the hxtAppearance of widget "P1", tSystem
    check "default followAppearance", the followAppearance of widget "P1", true
    repeat with i = 1 to 6
       set the hxtAppearance of widget ("P" & i) to "dark"
@@ -264,6 +268,20 @@ command runTests
    repeat with i = 1 to 6
       set the hxtAppearance of widget ("P" & i) to "light"
    end repeat
+   check "hxtAppearance override", the hxtAppearance of widget "P1", "light"
+
+   -- app theme: default colours take the theme's, set ones do not
+   local tTheme
+   put "0,43,54" into tTheme["backgroundColor"]
+   put "238,232,213" into tTheme["foregroundColor"]
+   put "203,75,22" into tTheme["borderColor"]
+   set the lightTheme of stack "PopoverTest" to tTheme
+   set the darkTheme of stack "PopoverTest" to tTheme
+   check "fillColor still reports default with a theme", the fillColor of widget "P1", "255,255,255,255"
+   export snapshot from card 1 of stack "PopoverTest" to file (tOut & "/popovers-theme.png") as PNG
+   set the lightTheme of stack "PopoverTest" to empty
+   set the darkTheme of stack "PopoverTest" to empty
+   export snapshot from card 1 of stack "PopoverTest" to file (tOut & "/popovers-theme-cleared.png") as PNG
 
    -- clamping and bad values
    set the arrowPosition of widget "P1" to 250
@@ -314,7 +332,10 @@ command runReload
    check "reload fontColor", the fontColor of widget "P4", "255,255,255,255"
    check "reload textAlign", the textAlign of widget "P3", "right"
    check "reload followAppearance", the followAppearance of widget "P6", false
-   check "reload hxtAppearance not saved", the hxtAppearance of widget "P1", "light"
+   local tSystem
+   put "light" into tSystem
+   if the systemAppearance is "dark" then put "dark" into tSystem
+   check "reload hxtAppearance not saved", the hxtAppearance of widget "P1", tSystem
    check "reload two-line text", the number of lines of the text of widget "P2", 2
    check "reload styled text", word 1 to 3 of the text of widget "P6", "Plain bold italic"
    local tStyled

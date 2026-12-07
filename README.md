@@ -169,7 +169,6 @@ on mouseUp
    put "0,0,240,110" into tProps["rect"]
    put "Details about this item, wrapped to fit the popover." into tProps["text"]
    put "left" into tProps["arrowSide"]
-   put the systemAppearance into tProps["hxtAppearance"]
 
    popup widget "com.hyperxtalk.widget.popover" \
          at (the right of me + 4), item 2 of the loc of me \
@@ -190,7 +189,7 @@ Things to know:
 
 - The popup closes when the user clicks anywhere outside it, and the handler waits until then. There is nothing to hide.
 - It shows text only. Use `text` or `styledText` in the array, not both.
-- A popup starts with the light colours each time. Pass `hxtAppearance` as above, or set `fillColor` and `fontColor`, to match dark mode.
+- A popup follows dark mode and the app theme like a popover on a card.
 - It can extend beyond the stack's window, and is not kept on the screen.
 - On macOS the popup's window casts the system's own shadow, so the popover's shadow is not drawn as well. `showShadow` still sets the 8 pixel margin.
 - `anchor`, `arrowLoc` and `keepInWindow` have no effect in a popup.
@@ -225,7 +224,7 @@ set the styledText of widget "Popover" to the styledText of field "Source"
 | `contentMargin` | pixels between the outline and the content | 10 |
 | `showShadow` | `true`, `false` | `true` |
 | `fillColor`, `lineColor`, `fontColor` | `r,g,b` or `r,g,b,a`, each 0 to 255 | white, grey, black |
-| `followAppearance` | `true`, `false`: whether default colours follow dark mode | `true` |
+| `followAppearance` | `true`, `false`: whether default colours follow dark mode and the app theme | `true` |
 
 ### Text
 
@@ -244,7 +243,7 @@ set the styledText of widget "Popover" to the styledText of field "Source"
 | `arrowLoc` | `x,y` in card coordinates: the tip of the arrow | |
 | `keepInWindow` | `true`, `false`: whether `anchor` and `arrowLoc` keep the popover on the card | `true` |
 | `contentRect` | read-only: `left,top,right,bottom` of the area inside the bubble | |
-| `hxtAppearance` | `light`, `dark`: see Dark mode | `light` |
+| `hxtAppearance` | `light`, `dark`, or empty to follow the system: see Dark mode | follows the system |
 
 `anchor`, `arrowLoc` and `hxtAppearance` are not saved with the stack.
 
@@ -258,30 +257,15 @@ Notes:
 
 ![The same popovers in a dark appearance](docs/popovers-dark.png)
 
-A popover whose colours are still at their defaults is drawn with dark defaults when its `hxtAppearance` is `dark`. Colours you have set are drawn as set, and default text only turns light while the fill is at its default too. Set `followAppearance` to false to keep the light defaults.
+A popover follows the system appearance by itself. In dark mode, colours that are still at their defaults are drawn with dark defaults. Colours you have set are drawn as set, and default text only turns light while the fill is at its default too.
 
-A widget cannot read the system appearance itself, and `hxtAppearance` is not saved, so the stack tells its popovers when it opens and when the appearance changes:
+If the stack or the app has a colour theme (`the lightTheme`, `the darkTheme`), default colours take the theme's instead: the fill its `backgroundColor`, the line its `borderColor` and the text its `foregroundColor`.
 
-```
-on preOpenStack
-   updatePopovers the systemAppearance
-end preOpenStack
+Set `followAppearance` to false to keep the light defaults whatever the appearance or theme.
 
-on systemAppearanceChanged pMode
-   updatePopovers pMode
-   pass systemAppearanceChanged
-end systemAppearanceChanged
+There is nothing to script. `hxtAppearance` is only an override: set it to `dark` or `light` to draw the defaults for that appearance regardless of the system, and to empty to follow the system again. It is not saved with the stack.
 
-command updatePopovers pMode
-   repeat with i = 1 to the number of widgets of this card
-      if the kind of widget i is "com.hyperxtalk.widget.popover" then
-         set the hxtAppearance of widget i to pMode
-      end if
-   end repeat
-end updatePopovers
-```
-
-While you edit in the IDE, the IDE does this for you only in HyperXTalk builds that include [PR 599](https://github.com/emily-elizabeth/HyperXTalk/pull/599), which is open at the time of writing. In earlier builds a popover stays light in the IDE unless your stack's own handlers set it.
+This needs a HyperXTalk build that includes [PR 622](https://github.com/emily-elizabeth/HyperXTalk/pull/622), which is later than release 0.9.15. On 0.9.15 use popover 0.3.2, where the stack sets `hxtAppearance` itself.
 
 ## Building from source
 
@@ -311,7 +295,7 @@ It compiles `popover.lcb` with that checkout's `lc-compile`, generates the dicti
 - Developed and tested on macOS only.
 - On the card, a popover cannot extend beyond the stack's window, and dismissing it is left to your scripts.
 - As a popup, it shows text only and cannot take clicks.
-- In the IDE, popovers switch to dark mode on their own only in HyperXTalk builds that include [PR 599](https://github.com/emily-elizabeth/HyperXTalk/pull/599).
+- Version 0.4.0 and later need a HyperXTalk build later than release 0.9.15 (one that includes [PR 622](https://github.com/emily-elizabeth/HyperXTalk/pull/622)). Use 0.3.2 on 0.9.15.
 
 ## Licence
 

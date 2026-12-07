@@ -15,8 +15,8 @@ The <contentRect> property says where the inside of the bubble is:
 
 The arrow is set with <arrowSide>, <arrowPosition> and <arrowSize>, and the
 bubble with <cornerRadius>, <lineSize>, <showShadow>, <fillColor> and
-<lineColor>. Colours still at their defaults follow dark mode; see
-<followAppearance> and <hxtAppearance>.
+<lineColor>. Colours still at their defaults follow dark mode and the theme
+of the stack; see <followAppearance> and <hxtAppearance>.
 
 A widget only sees clicks inside its own rectangle, so dismissing a popover
 when the user clicks elsewhere is left to the stack's scripts.
@@ -29,7 +29,7 @@ use com.livecode.engine
 
 metadata title is "Popover"
 metadata author is "Stam Kapetanakis"
-metadata version is "0.3.2"
+metadata version is "0.4.0"
 metadata preferredSize is "240,140"
 metadata svgicon is "M4,2h56a4,4,0,0,1,4,4v32a4,4,0,0,1,-4,4H38l-6,10l-6,-10H4a4,4,0,0,1,-4,-4V6a4,4,0,0,1,4,-4z"
 
@@ -359,15 +359,17 @@ metadata fontColor.label is "Text color"
 Syntax: set the followAppearance of <widget> to {true | false}
 Syntax: get the followAppearance of <widget>
 
-Summary: Whether the popover's default colours follow dark mode
+Summary: Whether the popover's default colours follow dark mode and the theme
 
 Description:
-When <followAppearance> is true and the <hxtAppearance> is "dark", a
-<fillColor>, <lineColor> or <fontColor> that is still at its default is drawn
-with a dark-mode default instead. A colour that has been changed is always
+When <followAppearance> is true, a <fillColor>, <lineColor> or <fontColor>
+that is still at its default is drawn with the matching colour of the app
+theme (the lightTheme or darkTheme) if there is one, and otherwise with a
+dark-mode default in dark mode. A colour that has been changed is always
 drawn as set, and the <fontColor> only changes while the <fillColor> is at
-its default too, so that default text on a fill you chose stays readable. Set <followAppearance> to false to keep the light defaults in
-dark mode.
+its default too, so that default text on a fill you chose stays readable.
+Set <followAppearance> to false to keep the light defaults whatever the
+appearance or theme.
 
 Related: hxtAppearance (property)
 **/
@@ -384,17 +386,14 @@ Syntax: get the hxtAppearance of <widget>
 Summary: The appearance the popover draws its default colours in
 
 Parameters:
-pMode (string): "dark" or "light"
+pMode (string): "dark" or "light", or empty to follow the system
 
 Description:
-A widget cannot read the system appearance itself, so it has to be told. The
-<hxtAppearance> is not saved with the widget and is not shown in the property
-inspector. In a stack, set it when the stack opens and from a
-systemAppearanceChanged handler:
-
-    on systemAppearanceChanged pMode
-       set the hxtAppearance of widget "Popover" to pMode
-    end systemAppearanceChanged
+The popover follows the system appearance by itself, so there is normally no
+need to set this. Set the <hxtAppearance> only to make the popover draw its
+defaults for one appearance regardless of the system; set it to empty to
+follow the system again. It is not saved with the widget and is not shown in
+the property inspector.
 
 The <fillColor>, <lineColor> and <fontColor> properties keep reporting the
 colours that were set, whatever the appearance.
@@ -552,12 +551,14 @@ private variable mFillColor as Color
 private variable mLineColor as Color
 private variable mTextColor as Color
 private variable mFollowAppearance as Boolean
-private variable mIsDark as Boolean
+-- "light" or "dark" when hxtAppearance was set, which overrides the system
+-- appearance, and empty otherwise.
+private variable mAppearance as String
 
 constant kShadowMargin is 8
 
 -- The light defaults, as the colour properties report them. A colour that
--- still has this value follows the appearance.
+-- still has this value follows the appearance and the theme.
 constant kLightFillColor is "255,255,255,255"
 constant kLightLineColor is "170,170,170,255"
 constant kLightTextColor is "0,0,0,255"
@@ -582,7 +583,7 @@ private handler setDefaults() returns nothing
 	put color [170/255, 170/255, 170/255, 1] into mLineColor
 	put color [0, 0, 0, 1] into mTextColor
 	put true into mFollowAppearance
-	put false into mIsDark
+	put "" into mAppearance
 end handler
 
 public handler OnCreate() returns nothing
@@ -723,7 +724,7 @@ public handler OnPaint() returns nothing
 	if tDrawShadow then
 		begin layer with shadowEffect() on this canvas
 	end if
-	set the paint of this canvas to solid paint with drawnColor(mFillColor, kLightFillColor, color [44/255, 44/255, 46/255, 1])
+	set the paint of this canvas to solid paint with drawnColor(mFillColor, kLightFillColor, "backgroundColor", color [44/255, 44/255, 46/255, 1])
 	fill tPath on this canvas
 	if tDrawShadow then
 		end layer on this canvas
@@ -731,7 +732,7 @@ public handler OnPaint() returns nothing
 
 	if mLineSize > 0 then
 		set the stroke width of this canvas to mLineSize
-		set the paint of this canvas to solid paint with drawnColor(mLineColor, kLightLineColor, color [96/255, 96/255, 100/255, 1])
+		set the paint of this canvas to solid paint with drawnColor(mLineColor, kLightLineColor, "borderColor", color [96/255, 96/255, 100/255, 1])
 		stroke tPath on this canvas
 	end if
 
@@ -908,7 +909,7 @@ private handler drawText(in pRect as Rectangle) returns nothing
 	variable tTextColor as Color
 	put mTextColor into tTextColor
 	if colorString(mFillColor) is kLightFillColor then
-		put drawnColor(mTextColor, kLightTextColor, color [235/255, 235/255, 235/255, 1]) into tTextColor
+		put drawnColor(mTextColor, kLightTextColor, "foregroundColor", color [235/255, 235/255, 235/255, 1]) into tTextColor
 	end if
 
 	save state of this canvas
@@ -1485,25 +1486,56 @@ private handler setFollowAppearance(in pFollow as Boolean) returns nothing
 	redraw all
 end handler
 
+-- True if the dark defaults apply. A value set through hxtAppearance wins;
+-- otherwise the engine says. Safe to call from OnPaint.
+private handler isDark() returns Boolean
+	if mAppearance is not "" then
+		return mAppearance is "dark"
+	end if
+	return the system appearance is "dark"
+end handler
+
 private handler getHxtAppearance() returns String
-	if mIsDark then
+	if isDark() then
 		return "dark"
 	end if
 	return "light"
 end handler
 
 private handler setHxtAppearance(in pMode as String) returns nothing
-	put the lower of pMode is "dark" into mIsDark
+	variable tMode as String
+	put the lower of pMode into tMode
+	if tMode is "dark" or tMode is "light" then
+		put tMode into mAppearance
+	else
+		-- anything else (empty, "system") goes back to following the system
+		put "" into mAppearance
+	end if
 	redraw all
 end handler
 
--- The colour to draw with: pColor, unless the popover is following a dark
--- appearance and pColor is still the light default.
-private handler drawnColor(in pColor as Color, in pLightDefault as String, in pDarkDefault as Color) returns Color
-	if mIsDark and mFollowAppearance and colorString(pColor) is pLightDefault then
+-- The colour to draw with: pColor, unless the popover follows the appearance
+-- and pColor is still the light default. Then it is the app theme's colour
+-- pThemeKey if the theme has one, and pDarkDefault in dark mode.
+private handler drawnColor(in pColor as Color, in pLightDefault as String, in pThemeKey as String, in pDarkDefault as Color) returns Color
+	if not mFollowAppearance or colorString(pColor) is not pLightDefault then
+		return pColor
+	end if
+	variable tThemeColor as optional Color
+	put the theme color pThemeKey into tThemeColor
+	if tThemeColor is not nothing then
+		return tThemeColor
+	end if
+	if isDark() then
 		return pDarkDefault
 	end if
 	return pColor
+end handler
+
+-- Sent when a property of a group, card or stack above the popover changes,
+-- the stack's theme included.
+public handler OnParentPropertyChanged()
+	redraw all
 end handler
 
 -- The arrow on the side of pBody: rHalf is half of its base, rCentre where
